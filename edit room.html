@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 보도 편집실 배치도 (저장 기능 포함)</title>
+    <style>
+        :root {
+            --bg-body: #f4f4f0;
+            --col-blue: #cfe2f3;
+            --col-green: #d9ead3;
+            --col-brown: #e6dace;
+            --col-orange: #fce5cd;
+            --col-meeting: #e6dace;
+            --border-color: #333;
+            --select-color: #007bff;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: var(--bg-body);
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+            user-select: none;
+        }
+
+        /* 컨트롤 영역 */
+        .controls { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+        input[type="date"] { padding: 8px; border-radius: 5px; border: 1px solid #ccc; font-weight: bold; cursor: pointer; }
+        .save-btn { 
+            padding: 8px 20px; background-color: #28a745; color: white; border: none; 
+            border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s;
+        }
+        .save-btn:hover { background-color: #218838; }
+        
+        .legend { display: flex; justify-content: flex-end; width: 100%; max-width: 1400px; margin-bottom: 20px; font-size: 0.8rem; }
+        .legend-item { display: flex; align-items: center; margin-left: 15px; }
+        .color-box { width: 15px; height: 15px; margin-right: 5px; border: 1px solid #ccc; }
+
+        .map-container { display: flex; gap: 40px; align-items: flex-end; margin-bottom: 40px; }
+
+        /* 방 및 카드 스타일 (기존과 동일) */
+        .room {
+            border: 2px solid var(--border-color);
+            display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+            width: 85px; height: 95px; box-sizing: border-box; background-color: #fff;
+            position: relative; padding-top: 5px; transition: all 0.2s;
+        }
+        .room:hover { border-color: var(--select-color); }
+        .room.selected { border: 3px solid var(--select-color); box-shadow: 0 0 10px rgba(0,123,255,0.5); z-index: 5; }
+        .room.drag-over { background-color: #fff0f0; border: 2px dashed red; }
+        .room-num { font-weight: bold; font-size: 0.75rem; color: #333; margin-bottom: 5px; pointer-events: none; }
+
+        .staff-card {
+            background-color: #fff; border: 1px solid #999; padding: 4px; border-radius: 4px;
+            font-size: 0.85rem; cursor: grab; display: flex; flex-direction: column; 
+            align-items: center; box-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+            width: 70px; text-align: center; transition: transform 0.1s;
+        }
+        .staff-card.selected-card { border: 2px solid var(--select-color); background-color: #e7f3ff; }
+        .staff-card .name { font-weight: bold; pointer-events: none; }
+        .staff-card .tel { font-size: 0.7rem; color: #666; pointer-events: none; }
+
+        #staffPool .staff-card { flex-direction: row; width: auto; border-radius: 20px; padding: 6px 12px; gap: 5px; background-color: #eee; }
+
+        .floor-4-section { display: grid; grid-template-columns: repeat(5, 85px); grid-template-rows: repeat(4, 85px); }
+        .floor-3-section { display: grid; grid-template-columns: repeat(8, 85px); grid-template-rows: repeat(4, 85px); }
+        .blue { background-color: var(--col-blue); } .green { background-color: var(--col-green); }
+        .brown { background-color: var(--col-brown); } .orange { background-color: var(--col-orange); }
+        .meeting-room { grid-area: 1/4/3/6; border: 2px solid var(--border-color); background-color: var(--col-meeting); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; text-align: center; }
+
+        /* 위치 좌표 고정 */
+        .r-429 { grid-area: 1/1/2/2; } .r-409 { grid-area: 1/2/2/3; } .r-408 { grid-area: 1/3/2/4; }
+        .r-410 { grid-area: 2/2/3/3; } .r-407 { grid-area: 2/3/3/4; }
+        .r-411 { grid-area: 3/2/4/3; } .r-406 { grid-area: 3/3/4/4; }
+        .r-412 { grid-area: 4/2/5/3; } .r-405 { grid-area: 4/3/5/4; }
+        .r-403 { grid-area: 3/4/4/5; } .r-402 { grid-area: 3/5/4/6; }
+        .r-404 { grid-area: 4/4/5/5; } .r-401 { grid-area: 4/5/5/6; }
+        .r-328 { grid-area: 2/1/3/2; } .r-327 { grid-area: 3/1/4/2; } .r-326 { grid-area: 4/1/5/2; }
+        .r-325 { grid-area: 4/2/5/3; } .r-324 { grid-area: 4/3/5/4; } .r-323 { grid-area: 4/4/5/5; }
+        .r-322 { grid-area: 4/5/5/6; } .r-321 { grid-area: 3/5/4/6; } .r-320 { grid-area: 2/5/3/6; } .r-319 { grid-area: 1/5/2/6; }
+        .r-315 { grid-area: 4/6/5/7; } .r-316 { grid-area: 3/6/4/7; } .r-317 { grid-area: 2/6/3/7; } .r-318 { grid-area: 1/6/2/7; }
+        .r-314 { grid-area: 4/7/5/8; } .r-313 { grid-area: 4/8/5/9; }
+
+        .floor-labels { display: flex; width: 100%; max-width: 1200px; font-size: 1.8rem; font-weight: bold; color: #444; margin-top: -10px; }
+        .label-4f { width: 35%; text-align: center; } .label-3f { width: 65%; text-align: center; }
+
+        .staff-pool-container {
+            margin-top: 50px; width: 100%; max-width: 1100px;
+            background-color: #fff; padding: 25px; border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08); border: 2px dashed #ccc;
+        }
+        .staff-list { display: flex; flex-wrap: wrap; gap: 12px; min-height: 100px; align-items: center; }
+        .pool-title { font-weight: bold; margin-bottom: 15px; color: #333; }
+    </style>
+</head>
+<body onclick="clearSelection()">
+
+    <h1>보도 편집실 배치 관리 시스템</h1>
+
+    <div class="controls">
+        <input type="date" id="datePicker" onchange="loadPlan()">
+        <button class="save-btn" onclick="savePlan()">현재 배치 저장</button>
+    </div>
+
+    <div class="legend">
+        <div class="legend-item"><div class="color-box blue"></div>내외신</div>
+        <div class="legend-item"><div class="color-box green"></div>이슈</div>
+        <div class="legend-item"><div class="color-box brown"></div>스포츠</div>
+        <div class="legend-item"><div class="color-box orange"></div>헌터스</div>
+    </div>
+
+    <div class="map-container">
+        <div class="floor-4-section" id="floor4">
+            <div class="room r-429 orange" data-rid="r429" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">429</div><div id="p1" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">이정택</span><span class="tel">5899</span></div></div>
+            <div class="room r-409 blue" data-rid="r409" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">409</div><div id="p2" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">유미라</span><span class="tel">5973</span></div></div>
+            <div class="room r-408 blue" data-rid="r408" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">408</div><div id="p3" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">박선수</span><span class="tel">5973</span></div></div>
+            <div class="room r-410 green" data-rid="r410" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">410</div><div id="p4" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">채철호</span><span class="tel">5905</span></div></div>
+            <div class="room r-407 blue" data-rid="r407" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">407</div><div id="p5" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">남 일</span><span class="tel">5906</span></div></div>
+            <div class="room r-411 green" data-rid="r411" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">411</div><div id="p6" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">김종태</span><span class="tel">5985</span></div></div>
+            <div class="room r-406 blue" data-rid="r406" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">406</div><div id="p7" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">이승희</span><span class="tel">5947</span></div></div>
+            <div class="room r-412 green" data-rid="r412" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">412</div><div id="p8" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">최혜영</span><span class="tel">5937</span></div></div>
+            <div class="room r-405 blue" data-rid="r405" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">405</div><div id="p9" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">김진원</span><span class="tel">5904</span></div></div>
+            <div class="meeting-room">회의공간</div>
+            <div class="room r-403 blue" data-rid="r403" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">403</div><div id="p10" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">안여진</span><span class="tel">5855</span></div></div>
+            <div class="room r-402 blue" data-rid="r402" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">402</div><div id="p11" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">최진화</span><span class="tel">5976</span></div></div>
+            <div class="room r-404 blue" data-rid="r404" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">404</div><div id="p12" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">장현기</span><span class="tel">5972</span></div></div>
+            <div class="room r-401 blue" data-rid="r401" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">401</div><div id="p13" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">오영택</span><span class="tel">5988</span></div></div>
+        </div>
+
+        <div class="floor-3-section" id="floor3">
+            <div class="room r-328 brown" data-rid="r328" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">328</div><div id="p14" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">이재성</span><span class="tel">5927</span></div></div>
+            <div class="room r-327 brown" data-rid="r327" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">327</div><div id="p15" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">박기덕</span><span class="tel">5932</span></div></div>
+            <div class="room r-326 brown" data-rid="r326" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">326</div><div id="p16" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">황지영</span><span class="tel">5984</span></div></div>
+            <div class="room r-325 brown" data-rid="r325" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">325</div><div id="p17" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">하성원</span><span class="tel">5981</span></div></div>
+            <div class="room r-324 brown" data-rid="r324" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">324</div><div id="p18" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">박정삼</span><span class="tel">5935</span></div></div>
+            <div class="room r-323 blue" data-rid="r323" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">323</div><div id="p19" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">김병직</span><span class="tel">5888</span></div></div>
+            <div class="room r-322 blue" data-rid="r322" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">322</div><div id="p20" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">박춘배</span><span class="tel">5949</span></div></div>
+            <div class="room r-321 blue" data-rid="r321" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">321</div><div id="p21" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">이승열</span><span class="tel">5895</span></div></div>
+            <div class="room r-320 blue" data-rid="r320" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">320</div><div id="p22" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">우기정</span><span class="tel">5958</span></div></div>
+            <div class="room r-319 blue" data-rid="r319" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">319</div><div id="p23" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">정용화</span><span class="tel">5889</span></div></div>
+            <div class="room r-315 blue" data-rid="r315" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">315</div><div id="p24" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">조무환</span><span class="tel">5897</span></div></div>
+            <div class="room r-316 blue" data-rid="r316" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">316</div><div id="p25" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">원형희</span><span class="tel">5987</span></div></div>
+            <div class="room r-317 blue" data-rid="r317" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">317</div><div id="p26" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">김호진</span><span class="tel">5894</span></div></div>
+            <div class="room r-318 blue" data-rid="r318" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">318</div><div id="p27" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">김종미</span><span class="tel">5896</span></div></div>
+            <div class="room r-314 blue" data-rid="r314" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">314</div><div id="p28" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">위원양</span><span class="tel">5934</span></div></div>
+            <div class="room r-313 blue" data-rid="r313" onclick="selectItem(event, this)" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"><div class="room-num">313</div><div id="p29" class="staff-card" draggable="true" ondragstart="dragStart(event)"><span class="name">정성훈</span><span class="tel">5892</span></div></div>
+        </div>
+    </div>
+
+    <div class="floor-labels">
+        <div class="label-4f">4층</div><div class="label-3f">3층</div>
+    </div>
+
+    <div class="staff-pool-container" id="poolZone" ondrop="dropHandler(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)">
+        <div class="pool-title">👇 대기 명단</div>
+        <div class="staff-list" id="staffPool">
+            <div id="p30" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">김준희</span><span class="tel">5982</span></div>
+            <div id="p31" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">전민규</span><span class="tel">5989</span></div>
+            <div id="p32" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">이소영</span><span class="tel">5988</span></div>
+            <div id="p33" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">이상민</span><span class="tel">5996</span></div>
+            <div id="p34" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">최혜란</span><span class="tel">5997</span></div>
+            <div id="p35" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">김윤성</span><span class="tel">5993</span></div>
+            <div id="p36" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">신세은</span><span class="tel">5903</span></div>
+            <div id="p37" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">박나영</span><span class="tel">5975</span></div>
+            <div id="p38" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">이홍명</span><span class="tel">파견</span></div>
+            <div id="p39" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">이승진</span><span class="tel">파견</span></div>
+            <div id="p40" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">소지혜</span><span class="tel">파견</span></div>
+            <div id="p41" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">윤태호</span><span class="tel">파견</span></div>
+            <div id="p42" class="staff-card" draggable="true" ondragstart="dragStart(event)" onclick="selectItem(event, this)"><span class="name">박지인</span><span class="tel">휴직</span></div>
+        </div>
+    </div>
+
+    <script>
+        // 초기 날짜 설정 및 자동 불러오기
+        window.onload = function() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            const formattedDate = `${year}-${month}-${day}`;
+            document.getElementById('datePicker').value = formattedDate;
+            
+            loadPlan(); // 페이지 로드 시 오늘 날짜 기록 불러오기
+        };
+
+        // 데이터 저장 로직
+        function savePlan() {
+            const date = document.getElementById('datePicker').value;
+            const rooms = document.querySelectorAll('.room');
+            const poolCards = document.querySelectorAll('#staffPool .staff-card');
+            
+            const layoutData = {
+                roomAssignments: {},
+                poolIds: []
+            };
+
+            // 방 배정 상태 저장
+            rooms.forEach(room => {
+                const card = room.querySelector('.staff-card');
+                layoutData.roomAssignments[room.dataset.rid] = card ? card.id : null;
+            });
+
+            // 대기 명단 상태 저장
+            poolCards.forEach(card => {
+                layoutData.poolIds.push(card.id);
+            });
+
+            localStorage.setItem('layout_' + date, JSON.stringify(layoutData));
+            alert(date + " 자 배치가 저장되었습니다.");
+        }
+
+        // 데이터 불러오기 로직
+        function loadPlan() {
+            const date = document.getElementById('datePicker').value;
+            const savedData = localStorage.getItem('layout_' + date);
+            
+            if (!savedData) return; // 해당 날짜 데이터 없으면 유지
+
+            const layoutData = JSON.parse(savedData);
+            const pool = document.getElementById('staffPool');
+
+            // 1. 방에 카드 재배치
+            for (const [rid, cardId] of Object.entries(layoutData.roomAssignments)) {
+                const room = document.querySelector(`[data-rid="${rid}"]`);
+                if (cardId) {
+                    const card = document.getElementById(cardId);
+                    if (card) room.appendChild(card);
+                }
+            }
+
+            // 2. 대기 명단에 나머지 카드 재배치
+            layoutData.poolIds.forEach(cardId => {
+                const card = document.getElementById(cardId);
+                if (card) pool.appendChild(card);
+            });
+        }
+
+        /* --- 기존 드래그 앤 드롭 로직 유지 --- */
+        function dragStart(ev) { ev.dataTransfer.setData("cardId", ev.target.id); clearSelection(); }
+        function allowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); }
+        function leaveDrop(ev) { ev.currentTarget.classList.remove('drag-over'); }
+        function dropHandler(ev) {
+            ev.preventDefault();
+            const container = ev.currentTarget;
+            container.classList.remove('drag-over');
+            const cardId = ev.dataTransfer.getData("cardId");
+            const card = document.getElementById(cardId);
+            if (card) {
+                if (container.id === 'poolZone' || container.id === 'staffPool') {
+                    document.getElementById('staffPool').appendChild(card);
+                } else { container.appendChild(card); }
+            }
+        }
+        function selectItem(event, element) {
+            event.stopPropagation();
+            clearSelection();
+            if (element.classList.contains('room')) {
+                element.classList.add('selected');
+                const card = element.querySelector('.staff-card');
+                if (card) card.classList.add('selected-card');
+            } else if (element.classList.contains('staff-card')) {
+                element.classList.add('selected-card');
+                if (element.parentElement.classList.contains('room')) element.parentElement.classList.add('selected');
+            }
+        }
+        function clearSelection() {
+            document.querySelectorAll('.room').forEach(r => r.classList.remove('selected'));
+            document.querySelectorAll('.staff-card').forEach(c => c.classList.remove('selected-card'));
+        }
+    </script>
+</body>
+</html>
